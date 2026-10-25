@@ -1,3 +1,23 @@
+# v1.3.3
+
+Makes model diversity a recommendation instead of a requirement. A project with access to one model could not run the pipeline at all; now every multi-model rule warns and the run goes on.
+
+### Changed
+
+- **Escalation to the same model warns instead of refusing.** `implement_master` equal to `implement` (compared without `thinking`) was a contract error; it is now a warning that a different model is recommended.
+- **Reviewers on a single vendor warn instead of refusing**, and so does a single mapped `review.*` role. Two vendors remain the recommendation, because one vendor's models tend to share blind spots.
+- **An explicit `no_self_review: true` with fewer than two mapped reviewers warns instead of refusing.**
+- **`no_self_review` never empties the review panel.** When dropping the reviewers that run on the implementer's model would leave fewer than `MIN_REVIEWERS`, they review anyway: the run warns once per issue, the master is told that independence is not verified for the attempt, and the log records `self-review-kept`. With enough other reviewers left, they are dropped as before. A single model for every role therefore runs and can approve, with `no_self_review` on or off; before, every reviewer was dropped and the issue failed as a configuration error after two attempts.
+
+### Unchanged
+
+- A panel that falls below `MIN_REVIEWERS` because reviewer output cannot be parsed still blocks, and two such attempts in a row still end the issue: that is broken output, not a choice of models.
+- Claude Code runs only Anthropic models; a role of another provider routed to it is still refused at start.
+
+### Tests
+
+- The unit tests and the smoke suite check the warnings in place of the former refusals, and two new end-to-end smoke runs take one issue through a single-model setup, with `no_self_review` on and off; both approve.
+
 # v1.3.2
 
 Corrects one fix of 1.3.1 that refused files 1.3.0 read, found by reviewing the 1.3.1 changes on 2026-10-20.

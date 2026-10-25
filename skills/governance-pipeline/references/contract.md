@@ -72,10 +72,10 @@ The harness (pi, Claude Code) is **not** a contract field: governance is harness
 |---|---|---|
 | `research` | Gathers context before implementation | Cached per issue, not run per attempt; a `take_over` drops the cache and it runs again for the master path; read-only tools |
 | `implement` | Writes the code | The main cost driver |
-| `implement_master` | Escalated implementation | Must differ from `implement` — a different blind spot is the point |
+| `implement_master` | Escalated implementation | Should differ from `implement` — a different blind spot is the point (warning, not an error) |
 | `master_review` | Final decision | Runs on every attempt; should differ from `implement_master` |
-| `review.*` | Independent reviewers | Span ≥2 vendors (see OpenRouter below) |
-| `constraints.no_self_review` | Drops a reviewer whose model implemented the diff | Default `true`. Enforced over `provider/model` refs at run time; two unmapped roles carry no ref to compare, so map at least two `review.*` roles |
+| `review.*` | Independent reviewers | Should span ≥2 vendors (see OpenRouter below; warning, not an error) |
+| `constraints.no_self_review` | Drops a reviewer whose model implemented the diff | Default `true`. Enforced over `provider/model` refs at run time; two unmapped roles carry no ref to compare, so map at least two `review.*` roles. Never a knockout: when dropping would leave fewer than `MIN_REVIEWERS`, the self-reviewers review anyway, with a warning and `self-review-kept` in the log |
 
 `provider` and `model` are opaque strings passed through to the harness. `thinking` is optional per role (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) and launches as pi's `--model provider/model:thinking`. Identity for `no_self_review` and for `implement` vs `implement_master` is `provider/model` only; a different thinking level is not a different model, and neither is an aggregator route (below). pi clamps a level the model does not expose to the next higher supported level, silently; the log records the level requested. Claude Code ignores the level.
 
@@ -83,7 +83,7 @@ No model sits between the panel and the master: the deterministic review gate me
 
 ### OpenRouter and other routes to the same model
 
-With only an OpenRouter key, write the route explicitly: `{ provider: openrouter, model: google/gemini-2.5-flash }`. pi launches exactly that ref. For comparison the engine reads the vendor behind the route: `openrouter/google/gemini-2.5-flash` is Google's model, so a panel of `openrouter/google/…`, `openrouter/openai/…` and `openrouter/anthropic/…` spans three providers, and `openrouter/google/x` and `google/x` are one model for `no_self_review` and escalation. Three reviewers behind OpenRouter from a single vendor are still refused as a single provider. Prefer the explicit `openrouter` provider over a bare vendor prefix: with no native key pi also resolves `google/gemini-2.5-flash` through OpenRouter, but the same file silently switches to Google directly on a machine that has a Google key.
+With only an OpenRouter key, write the route explicitly: `{ provider: openrouter, model: google/gemini-2.5-flash }`. pi launches exactly that ref. For comparison the engine reads the vendor behind the route: `openrouter/google/gemini-2.5-flash` is Google's model, so a panel of `openrouter/google/…`, `openrouter/openai/…` and `openrouter/anthropic/…` spans three providers, and `openrouter/google/x` and `google/x` are one model for `no_self_review` and escalation. Three reviewers behind OpenRouter from a single vendor still count as a single provider and warn. Prefer the explicit `openrouter` provider over a bare vendor prefix: with no native key pi also resolves `google/gemini-2.5-flash` through OpenRouter, but the same file silently switches to Google directly on a machine that has a Google key.
 
 ## budgets
 
@@ -125,14 +125,14 @@ The shorthand `gates: { lint: "npm run lint", test: "npm test" }` is also accept
 | whole `models:` block | Every role runs the default model; warned at start |
 | a single role under `models:` | That role falls back to the default model |
 | `thinking` on a role | The harness resolves the level from its own settings |
-| `review:` sub-map under `models:` | All reviewers run the default model; `no_self_review` cannot fire — warning, error if `no_self_review: true` is written explicitly |
+| `review:` sub-map under `models:` | All reviewers run the default model; `no_self_review` cannot fire — warning, also when `no_self_review: true` is written explicitly |
 | `constraints.no_self_review` | Treated as `true` |
 | whole `budgets:` block, or a field | Defaults above |
 | `review:` gating block | Defaults above |
 | `issues` | v1: `tasks.md`, or `ISSUE_SOURCE`. v2: contract error |
 | `gates` | v1: `LINT_CMD` / `TEST_CMD`, or no gate with a warning. v2: contract error |
 
-A v1 file with none of these blocks runs exactly as before: absence degrades loudly instead of refusing. The one thing absence cannot do is buy a guarantee — `no_self_review` written into the file is a promise, and a configuration that cannot honour it is a contract error.
+A v1 file with none of these blocks runs exactly as before: absence degrades loudly instead of refusing. Model diversity, `no_self_review` included, is a recommendation: a configuration that cannot honour it warns and still runs.
 
 ## Validation
 
@@ -142,15 +142,13 @@ Validation runs in `init`, `doctor`, at the start of every run, and in the `gove
 - a decision marker in any field
 - a known field with the wrong type: a role that is a scalar instead of `{ provider, model }`, `models`, `models.review`, `budgets` or `review` that is not a map, `no_self_review` that is not an unquoted `true` / `false`. Explicit `null` and empty YAML values in these fields are errors; only a missing key receives the default.
 - a mapped role without `model` (`implement: { provider: a }` would otherwise run the default model in silence); a `model` or `provider` that is not a non-empty string (a nested map or an unquoted number would otherwise route to `provider/[object Object]`)
-- `implement_master` identical to `implement` (compared without `thinking`)
-- exactly one vendor across mapped `review.*` roles (the vendor behind an `openrouter/<vendor>/<model>` route); exactly one mapped `review.*` role ("only one models.review.* role is mapped"); a mapped `review.*` role without `provider`
+- a mapped `review.*` role without `provider`
 - severity lists that do not together cover `critical`, `high`, `medium`, `low`; an unknown severity; a list that is not a list
 - `max_runs_per_tree` below `max_attempts_controller + max_attempts_master`; a budget field that is not an integer in range; `max_split_depth` above 1 without `PIPELINE_ALLOW_DEEP_SPLIT=1`
 - a `thinking` value that is not one of pi's levels
-- an explicit `constraints.no_self_review: true` with fewer than two mapped `review.*` roles
 - v2 without `issues.source` or without `gates`; `gates` entries without a valid `name` or `run`, or with a duplicate `name`; an `issues.source` that is neither a path nor a `{ command }` map, or a `trust` other than `external` / `internal`
 - a block the reader cannot take, as listed under Reading rules
 
 Contract validation sees only the YAML block. A marker in the prose of `AGENTS.md`, in `SOUL.md`, `MEMORY.md` or a harness copy is caught separately: `doctor` reports it as FAIL with file and line, a real run refuses to start, a dry-run notes it.
 
-It warns (never refuses) on unknown keys at every map, on `master_review` equal to `implement_master`, on a `review.*` model equal to an implementer under `no_self_review`, on a panel that would shrink below two reviewers on either implementation path, on overlapping severity lists (blocking wins), on a `models:` block that maps no role, on an `issues.source` path outside the repository (it would not be committed with approved work), and on `gates: []`.
+It warns (never refuses) on `implement_master` identical to `implement` (compared without `thinking`), on exactly one vendor across mapped `review.*` roles (the vendor behind an `openrouter/<vendor>/<model>` route), on exactly one mapped `review.*` role, on an explicit `constraints.no_self_review: true` with fewer than two mapped `review.*` roles — several models and vendors are a recommendation, not a requirement; a single model for every role runs — on unknown keys at every map, on `master_review` equal to `implement_master`, on a `review.*` model equal to an implementer under `no_self_review`, on a panel that would shrink below two reviewers on either implementation path, on overlapping severity lists (blocking wins), on a `models:` block that maps no role, on an `issues.source` path outside the repository (it would not be committed with approved work), and on `gates: []`.

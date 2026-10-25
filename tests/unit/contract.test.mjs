@@ -103,11 +103,28 @@ test("effectiveIssueSource: env overrides contract; command sources are external
 	assert.equal(effectiveIssueSource(readConfig(agents(PANEL)).config, {}).path, "tasks.md");
 });
 
-test("v1 refusals stay: same implementer twice, single provider, severity lists that do not partition", () => {
+test("model diversity is recommended, not required: same implementer twice and a single provider warn", () => {
 	const same = readConfig(agents("models:\n  implement: { provider: a, model: m, thinking: high }\n  implement_master: { provider: a, model: m, thinking: low }"));
-	assert.ok(validate(same.config, same).errors.some((e) => e.includes("equals models.implement")));
+	assert.ok(validate(same.config, same).warnings.some((w) => w.includes("equals models.implement")));
+	assert.ok(!validate(same.config, same).errors.some((e) => e.includes("equals models.implement")));
 	const one = readConfig(agents("models:\n  review:\n    security: { provider: a, model: r1 }\n    quality: { provider: a, model: r2 }"));
-	assert.ok(validate(one.config, one).errors.some((e) => e.includes("single provider")));
+	assert.ok(validate(one.config, one).warnings.some((w) => w.includes("single provider")));
+	assert.ok(!validate(one.config, one).errors.some((e) => e.includes("single provider")));
+	const lone = readConfig(agents("models:\n  review:\n    security: { provider: a, model: r1 }"));
+	assert.ok(validate(lone.config, lone).warnings.some((w) => w.includes("only one models.review")));
+	const solo = readConfig(agents(`models:
+  implement:        { provider: a, model: m }
+  implement_master: { provider: a, model: m }
+  master_review:    { provider: a, model: m }
+  review:
+    security:    { provider: a, model: m }
+    quality:     { provider: a, model: m }
+    correctness: { provider: a, model: m }
+  constraints: { no_self_review: false }`));
+	assert.deepEqual(validate(solo.config, solo).errors, []);
+});
+
+test("v1 refusals stay: severity lists that do not partition", () => {
 	const part = readConfig(agents("review:\n  blocking_severities: [critical]\n  followup_severities: [low]"));
 	assert.ok(validate(part.config, part).errors.some((e) => e.includes("missing: high, medium")));
 	const seq = readConfig(agents("review:\n  blocking_severities:\n    - critical\n    - high\n  followup_severities: [medium, low]"));
@@ -207,11 +224,11 @@ test("an OpenRouter panel counts the vendor behind each model, and identity igno
 
 	// One vendor behind the aggregator is still one provider.
 	const single = readConfig(agents(routed.replace("openai/gpt-5-mini", "google/gemini-2.5-flash").replace("anthropic/claude-haiku-4.5", "google/gemini-2.5-pro")));
-	assert.match(validate(single.config, single).errors.join("\n"), /single provider \(google\)/);
+	assert.match(validate(single.config, single).warnings.join("\n"), /single provider \(google\)/);
 
 	// The same model through two routes is one model: escalation, self-review.
 	const mixed = readConfig(agents(routed.replace("{ provider: openrouter, model: deepseek/deepseek-v4-flash }", "{ provider: z-ai, model: glm-5.3-flash }")));
-	assert.match(validate(mixed.config, mixed).errors.join("\n"), /implement_master .* equals models\.implement/);
+	assert.match(validate(mixed.config, mixed).warnings.join("\n"), /implement_master .* equals models\.implement/);
 	assert.equal(modelIdentity("openrouter/google/gemini-2.5-flash:high"), "google/gemini-2.5-flash");
 	assert.equal(modelIdentity("google/gemini-2.5-flash"), "google/gemini-2.5-flash");
 	assert.equal(modelIdentity("openrouter/auto"), "openrouter/auto");

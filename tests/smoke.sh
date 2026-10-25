@@ -298,21 +298,29 @@ bad() { # <yaml body> — expect exit 2
   node "$LIB/governance.mjs" config "$TMP/bad.md" >/dev/null 2>&1 || rc=$?
   [[ "$rc" -eq 2 ]] || fail "invalid contract not refused with exit 2 (got $rc): $1"
 }
-bad 'models:
+# Model diversity is recommended, not required: these warn and exit 0.
+warns() { # <yaml body> <expected warning text>
+  printf '# A\n```yaml\n%s\n```\n' "$1" > "$TMP/warn.md"
+  local rc=0
+  node "$LIB/governance.mjs" config "$TMP/warn.md" >/dev/null 2>"$TMP/warn.err" || rc=$?
+  [[ "$rc" -eq 0 ]] || fail "recommendation refused instead of warned (got $rc): $1: $(cat "$TMP/warn.err")"
+  grep -q "$2" "$TMP/warn.err" || fail "missing warning '$2': $1"
+}
+warns 'models:
   implement:        { provider: a, model: m }
-  implement_master: { provider: a, model: m }'
-bad 'models:
+  implement_master: { provider: a, model: m }' "equals models.implement"
+warns 'models:
   review:
     security:    { provider: a, model: r1 }
     quality:     { provider: a, model: r2 }
-    correctness: { provider: a, model: r3 }'
+    correctness: { provider: a, model: r3 }' "single provider"
+# same model, different thinking is still the same implementer
+warns 'models:
+  implement:        { provider: a, model: m, thinking: high }
+  implement_master: { provider: a, model: m, thinking: low }' "equals models.implement"
 bad 'models:
   implement: { provider: a, model: m, thinking: ultra }
   implement_master: { provider: b, model: n }'
-# same model, different thinking is still the same implementer
-bad 'models:
-  implement:        { provider: a, model: m, thinking: high }
-  implement_master: { provider: a, model: m, thinking: low }'
 bad 'budgets:
   max_runs_per_tree: 2'
 bad 'budgets:
@@ -327,10 +335,11 @@ node "$LIB/governance.mjs" config "$TMP/blockseq.md" >/dev/null 2>&1 \
   || fail "a YAML block sequence for a severity list must parse in 1.2.0"
 bad 'review:
   blocking_severities: [critical, banana]'
-# Explicit no_self_review without a mapped panel is unenforceable.
-bad 'models:
+# Explicit no_self_review without a mapped panel is unenforceable — a
+# warning, never a knockout.
+warns 'models:
   constraints:
-    no_self_review: true'
+    no_self_review: true' "Mapping at least two models.review"
 
 # Defaulted no_self_review (no constraints key) must still parse — that is
 # the backward-compat path — but the warning has to name the panel effect.
@@ -354,8 +363,8 @@ grep -q "models.review" "$TMP/nopanel.err" \
   || fail "an unenforceable no_self_review produced no warning"
 printf '# A\n```yaml\nmodels:\n  implement: { provider: a, model: i }\n  constraints:\n    no_self_review: true\n```\n' > "$TMP/nopanel-explicit.md"
 rc=0; node "$LIB/governance.mjs" config "$TMP/nopanel-explicit.md" >/dev/null 2>"$TMP/nopanel-explicit.err" || rc=$?
-[[ $rc -eq 2 ]] || fail "explicit no_self_review with no mapped reviewers must be a contract error (got $rc)"
-grep -q "contract error" "$TMP/nopanel-explicit.err" || fail "explicit unenforceable no_self_review must name itself an error"
+[[ $rc -eq 0 ]] || fail "explicit no_self_review with no mapped reviewers must warn, not refuse (got $rc)"
+grep -q "models.review" "$TMP/nopanel-explicit.err" || fail "explicit unenforceable no_self_review produced no warning"
 printf '# A\n```yaml\nmodels:\n  implement: { provider: a, model: i }\n  constraints:\n    no_self_review: false\n```\n' > "$TMP/nopanel-off.md"
 node "$LIB/governance.mjs" config "$TMP/nopanel-off.md" >/dev/null 2>"$TMP/nopanel-off.err" \
   || fail "no_self_review: false must not be an error"
@@ -977,7 +986,7 @@ models:
 MD
 node "$LIB/governance.mjs" config "$TMP/warn-floor.md" >/dev/null 2>"$TMP/warn-floor.err" \
   || fail "warn-floor.md must validate; warnings are not errors"
-grep -q "fewer than two reviewers" "$TMP/warn-floor.err" \
+grep -q "fewer than MIN_REVIEWERS" "$TMP/warn-floor.err" \
   || fail "panel below the floor produced no generation-time warning"
 
 # ---------------------------------------------------------------- e2e: reviewer floor
@@ -1338,26 +1347,48 @@ out="$(cd "$proj_nopi" && PATH="$nopi_bin:$path_nopi" bash auto-develop.sh --dry
   || fail "dry-run without pi died: $out"
 echo "$out" | grep -q "pi not on PATH" || fail "dry-run without pi did not note the missing binary: $out"
 
-# All three reviewers equal implementer: that config is one provider and the
-# contract refuses it (diversity). The ran_n==0 sentence must still exist so a
-# generator that drops a whole panel cannot tell the master everyone ran.
+# All three reviewers equal implementer: one model for everything. Model
+# diversity is a recommendation, never a knockout: the contract only warns,
+# and at run time no_self_review keeps the self-reviewers rather than empty
+# the panel. The ran_n==0 sentence stays for a panel lost some other way.
 grep -q "no reviewer ran this attempt" "$ROOT/lib/loop/run.mjs" \
   || fail "dropped-panel independence note missing from the loop"
-# This rule is what makes ran_n == 0 unreachable. If it ever goes, that branch
-# goes live — and then it has to be exercised for real, not just asserted.
-cat > "$TMP/one-provider-agents.md" <<'MD'
-# A
-```yaml
-models:
-  implement: { provider: a, model: same }
-  review:
-    security:    { provider: a, model: same }
-    quality:     { provider: a, model: same }
-    correctness: { provider: a, model: same }
-```
-MD
-rc=0; node "$LIB/governance.mjs" config "$TMP/one-provider-agents.md" >/dev/null 2>&1 || rc=$?
-[[ $rc -eq 2 ]] || fail "single-provider review panel must be a contract error (got $rc)"
+one_model_agents() { # <no_self_review value>
+  printf '# A\n```yaml\nmodels:\n  implement:        { provider: a, model: same }\n  implement_master: { provider: a, model: same }\n  master_review:    { provider: a, model: same }\n  review:\n    security:    { provider: a, model: same }\n    quality:     { provider: a, model: same }\n    correctness: { provider: a, model: same }\n  constraints: { no_self_review: %s }\n```\n' "$1"
+}
+one_model_agents true > "$TMP/one-provider-agents.md"
+rc=0; node "$LIB/governance.mjs" config "$TMP/one-provider-agents.md" >/dev/null 2>"$TMP/one-provider.err" || rc=$?
+[[ $rc -eq 0 ]] || fail "single-model contract must warn, not refuse (got $rc): $(cat "$TMP/one-provider.err")"
+grep -q "single provider" "$TMP/one-provider.err" || fail "single-model contract did not warn about the provider"
+
+# One model with no_self_review on: dropping every reviewer would empty the
+# panel, so they review anyway with a warning, and the issue is approved.
+proj_one="$TMP/run-one-model"; mkdir -p "$proj_one/.pipeline/lib"
+cp "$SH" "$proj_one/auto-develop.sh"; cp "$LIB"/*.mjs "$proj_one/.pipeline/lib/"
+one_model_agents true > "$proj_one/AGENTS.md"
+printf -- "- [ ] issue-one: one model\n" > "$proj_one/tasks.md"
+git_init "$proj_one"
+stub_one="$TMP/stub-one"; mkdir -p "$stub_one"
+cp "$ROOT/tests/fixtures/bin/pi" "$stub_one/pi"; chmod +x "$stub_one/pi"
+rc=0
+out="$(cd "$proj_one" && PATH="$stub_one:$PATH" PI_CALLS_LOG="$TMP/calls-one.log" bash auto-develop.sh 2>&1)" || rc=$?
+[[ "$rc" -eq 0 ]] || fail "single-model run with no_self_review on must not be a knockout (rc=$rc): $out"
+echo "$out" | grep -q "^approved: issue-one" || fail "single-model run with no_self_review on did not approve: $out"
+echo "$out" | grep -q "review this diff anyway" || fail "kept self-reviewers were not warned about: $out"
+if echo "$out" | grep -q "no_self_review: reviewer .* dropped"; then fail "single-model run still dropped reviewers: $out"; fi
+grep -q '^review-security$' "$TMP/calls-one.log" || fail "kept self-reviewer was not launched: $(cat "$TMP/calls-one.log")"
+grep -rq "self-review-kept" "$proj_one/.pipeline" || fail "kept self-review not logged"
+
+# One model with no_self_review off: the documented single-model setup runs.
+proj_one_off="$TMP/run-one-model-off"; mkdir -p "$proj_one_off/.pipeline/lib"
+cp "$SH" "$proj_one_off/auto-develop.sh"; cp "$LIB"/*.mjs "$proj_one_off/.pipeline/lib/"
+one_model_agents false > "$proj_one_off/AGENTS.md"
+printf -- "- [ ] issue-one-off: one model\n" > "$proj_one_off/tasks.md"
+git_init "$proj_one_off"
+rc=0
+out="$(cd "$proj_one_off" && PATH="$stub_one:$PATH" bash auto-develop.sh 2>&1)" || rc=$?
+[[ "$rc" -eq 0 ]] || fail "single-model run with no_self_review: false failed (rc=$rc): $out"
+echo "$out" | grep -q "^approved: issue-one-off" || fail "single-model run with no_self_review: false did not approve: $out"
 
 # Retry must not erase a critical finding when the retry is worse (prose).
 proj_keep="$TMP/run-retry-keep"; mkdir -p "$proj_keep/.pipeline/lib"
@@ -2314,8 +2345,8 @@ grep -q '"title": "t"' "$TMP/gate-null.json" || fail "real finding next to a nul
 # ---------------------------------------------------------------- F13: one mapped reviewer names the real problem
 printf '# A\n```yaml\nmodels:\n  review:\n    security: { provider: a, model: r1 }\n```\n' > "$TMP/one-reviewer.md"
 rc=0; node "$LIB/governance.mjs" config "$TMP/one-reviewer.md" >/dev/null 2>"$TMP/one-reviewer.err" || rc=$?
-[[ $rc -eq 2 ]] || fail "one mapped reviewer must be a contract error (got $rc)"
-grep -q "only one models.review" "$TMP/one-reviewer.err" || fail "one mapped reviewer error does not name the panel size: $(cat "$TMP/one-reviewer.err")"
+[[ $rc -eq 0 ]] || fail "one mapped reviewer must be a warning, not a contract error (got $rc): $(cat "$TMP/one-reviewer.err")"
+grep -q "only one models.review" "$TMP/one-reviewer.err" || fail "one mapped reviewer warning does not name the panel size: $(cat "$TMP/one-reviewer.err")"
 if grep -q "single provider" "$TMP/one-reviewer.err"; then fail "one mapped reviewer still reported as a provider problem"; fi
 
 # ================================================================ 1.2.0

@@ -5,6 +5,10 @@ auto-develop pipeline from that governance: one deliberately chosen model per st
 independent multi-model review, severity-based gating, and a hard run budget.
 The pipeline ships in the package. The skill configures it; nothing is copied.
 
+Version 1.3.3 makes model diversity a recommendation instead of a requirement: a
+single model for every role, one vendor for all reviewers, or an escalation to the
+same model warn and still run, and `no_self_review` keeps self-reviewers with a
+warning rather than empty the panel.
 Version 1.3.2 keeps reading AGENTS.md files that 1.3.0 read: a single contract
 key line in sample output beside a readable contract warns instead of refusing.
 Version 1.3.1 closed the findings of two independent reviews of 1.3.0. A step
@@ -53,18 +57,18 @@ ticket without a ceiling. This package separates the three concerns:
 ## Install
 
 ```bash
-pi install npm:pi-governance-pipeline@1.3.2
+pi install npm:pi-governance-pipeline@1.3.3
 # or, pinned to the git tag
-pi install git:github.com/Karlderkarl/pi-governance-pipeline@v1.3.2
+pi install git:github.com/Karlderkarl/pi-governance-pipeline@v1.3.3
 # try it for one run, without installing
-pi -e npm:pi-governance-pipeline@1.3.2
+pi -e npm:pi-governance-pipeline@1.3.3
 ```
 
 Both specs are pinned on purpose. `pi update --extensions` and `pi update --all` do not move a
 pinned version or tag; they only reconcile the checkout to the ref you asked for. Move deliberately:
 
 ```bash
-pi install npm:pi-governance-pipeline@<version>          # e.g. @1.3.2
+pi install npm:pi-governance-pipeline@<version>          # e.g. @1.3.3
 pi install git:github.com/Karlderkarl/pi-governance-pipeline@v<version>
 ```
 
@@ -159,7 +163,7 @@ docs/                         repository only, not packed
   invariants.md                INV-01 … INV-29, each with the test that pins it
 ```
 
-Maintainer reference: [engine prompt design](https://github.com/Karlderkarl/pi-governance-pipeline/blob/v1.3.2/docs/prompt-builders.md).
+Maintainer reference: [engine prompt design](https://github.com/Karlderkarl/pi-governance-pipeline/blob/v1.3.3/docs/prompt-builders.md).
 This repository-only document is not required to use the installed skill.
 
 ## The contract
@@ -198,11 +202,14 @@ gates:
 
 Validation runs in `init`, `doctor` and at the start of every run. Invalid contracts
 exit 2 from `run`, or 1 from `init` and `doctor`. Validation refuses
-an implementer that escalates to itself, reviewers on a single provider, severity lists
+severity lists
 that do not cover all four severities, a tree budget below the attempt sum, a v2 contract
 without `issues.source` or `gates`, and any field that still carries a decision marker
 (`[USER DECISION REQUIRED]`) — that is how govern hands an open decision to a human
-instead of running on a placeholder. Reviewers must span two vendors: behind an aggregator
+instead of running on a placeholder. Several models are recommended, not required: an
+implementer that escalates to itself, reviewers on a single vendor, or a single mapped
+reviewer only warn, and a single model for every role runs: `no_self_review` keeps the
+self-reviewers, with a warning, rather than leave too few. Behind an aggregator
 the vendor counts, so `{ provider: openrouter, model: google/gemini-2.5-flash }` is Google's
 model, and the same model through two routes is one model for `no_self_review`. The same marker on any line of any governance
 file (`SOUL.md`, `MEMORY.md`, the harness copies, the prose of `AGENTS.md`) fails

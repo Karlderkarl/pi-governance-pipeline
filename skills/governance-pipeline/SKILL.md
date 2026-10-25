@@ -27,9 +27,9 @@ First decide whether a human can answer: run `echo "${PIPELINE_ALLOW_GOVERNANCE_
      models:
        research:         { provider: openai,    model: gpt-5-mini }
        implement:        { provider: anthropic, model: claude-sonnet-4-5, thinking: high }
-       implement_master: { provider: google,    model: gemini-2.5-pro }     # a different model than implement
+       implement_master: { provider: google,    model: gemini-2.5-pro }     # recommended: a different model than implement
        master_review:    { provider: anthropic, model: claude-opus-4-5 }
-       review:                                                               # at least two vendors
+       review:                                                               # recommended: at least two vendors
          security:       { provider: google,    model: gemini-2.5-flash }
          quality:        { provider: openai,    model: gpt-5 }
          correctness:    { provider: anthropic, model: claude-haiku-4-5 }
@@ -42,7 +42,7 @@ First decide whether a human can answer: run `echo "${PIPELINE_ALLOW_GOVERNANCE_
      ```
 
    - `.pi/APPEND_SYSTEM.md` is a byte copy of the root `SYSTEM.md`: write the root file, then `mkdir -p .pi && cp SYSTEM.md .pi/APPEND_SYSTEM.md`. Never paraphrase it.
-   - Model ids are ids the configured providers offer (`pi --list-models`), never ones copied from this skeleton or the contract example. Nothing checks them before the first role call: the skeleton's ids pass `doctor`. With only an OpenRouter key, route explicitly: `{ provider: openrouter, model: <vendor>/<model> }`; reviewers then need two different vendors.
+   - Model ids are ids the configured providers offer (`pi --list-models`), never ones copied from this skeleton or the contract example. Nothing checks them before the first role call: the skeleton's ids pass `doctor`. With only an OpenRouter key, route explicitly: `{ provider: openrouter, model: <vendor>/<model> }`; two different reviewer vendors are recommended, not required.
 
    Mark unresolved decisions with `[USER DECISION REQUIRED]` or `[NEEDS PRD CLARIFICATION]`; the legacy `[NEEDS CLARIFICATION]` also blocks startup. Never invent answers or quote these marker phrases elsewhere in governance, even without brackets. A marker fails `doctor` and refuses a real run; a dry-run only notes prose markers (contract markers still fail validation).
 4. Validate before handing over: run `node <package>/bin/pipeline.mjs doctor` and show its output; never report governance as done without it. Typical pre-automate setup findings are a missing wrapper (WARN), `.pipeline/` not gitignored (FAIL), or a missing file issue source (FAIL); `init` resolves them. A missing HEAD is a separate prerequisite for a real run, not for generating governance or running `init`. Report intentional decision-marker FAILs and these setup prerequisites explicitly; fix other FAILs within the requested scope. Contract errors require correcting the block.

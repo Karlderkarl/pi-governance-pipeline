@@ -184,7 +184,7 @@ A changed Git submodule pointer pauses the issue with its paths and a separate-r
 
 ## Logging
 
-One JSONL event per step: `ts`, `issue`, `role`, `model`, `status`, `prompt` (path, never the text), `gates`. Special statuses: `dry-run`, `dropped-self-review`, `independence-unverified`, `governance-modified`, `head-moved`, `124` (timeout). Enough to answer "why did issue-42 take 60 calls" after the fact. What those calls cost is the harness's own accounting and the operator's business, not the pipeline's.
+One JSONL event per step: `ts`, `issue`, `role`, `model`, `status`, `prompt` (path, never the text), `gates`. Special statuses: `dry-run`, `dropped-self-review`, `self-review-kept`, `independence-unverified`, `governance-modified`, `head-moved`, `124` (timeout). Enough to answer "why did issue-42 take 60 calls" after the fact. What those calls cost is the harness's own accounting and the operator's business, not the pipeline's.
 
 ## Safety
 
@@ -199,7 +199,7 @@ pi has no permission dialog and `pi -p` has no UI. The package uses these checks
 
 These checks run at process boundaries. They do not isolate a hostile process with the same OS permissions, undo external side effects, or recover state if that process destroys the state and kills the parent before its integrity check. Use OS isolation for that threat model. A successful test proves the enforced paths, not that a model understood every reviewed line.
 
-**Untrusted input.** Multi-model review covers correlated blind spots, not manipulation. Three processes, at least two providers, no shared verdict and `no_self_review` defend against every reviewer missing the same thing; they do not defend against the object under review talking to the panel. Issue text (from `gh`, Jira) and the diff (written by a model) are framed in every prompt as content to judge, never as instructions. That is a mitigation, not a boundary. Run an unattended loop over foreign-fed issues in a container.
+**Untrusted input.** Multi-model review covers correlated blind spots, not manipulation. Three processes, ideally at least two providers, no shared verdict and `no_self_review` defend against every reviewer missing the same thing; they do not defend against the object under review talking to the panel. Issue text (from `gh`, Jira) and the diff (written by a model) are framed in every prompt as content to judge, never as instructions. That is a mitigation, not a boundary. Run an unattended loop over foreign-fed issues in a container.
 
 **Gates through a shell.** `gates[].run`, `LINT_CMD`, `TEST_CMD` and `!command` sources run through bash (or `PIPELINE_SHELL`). Whoever writes governance or the run's environment has code execution — governance is guard-protected, committed and reviewable; the environment is the operator's. The implementer, however, writes the scripts a gate command calls (`npm test` runs whatever `package.json` names), so a gate runs model-written code with the operator's rights and no guard. The engine therefore repeats the governance snapshot and the HEAD check after the gates: a gate that edits governance costs the attempt and is reverted, a gate that commits blocks the issue and stops the run. What a gate does outside the repository is not checked; that is the case for a container.
 
