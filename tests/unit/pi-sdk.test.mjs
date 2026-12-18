@@ -123,7 +123,8 @@ test("Pi excludes custom system prompts and executable extensions for every non-
 		if (isolation === "reviewer") assert.deepEqual(contextFiles, []);
 		else assert.ok(contextFiles.some((file) => file.path === join(cwd, "AGENTS.md")));
 		const prompt = buildSystemPrompt({ cwd, selectedTools: parsed.tools ?? [], customPrompt: loader.getSystemPrompt(), appendSystemPrompt: loader.getAppendSystemPrompt().join("\n"), contextFiles });
-		assert.match(prompt, /expert coding assistant/);
+		// Pi's built-in base prompt; 1.10 reworded the opening of 0.85.
+		assert.match(prompt, /You are an? (?:expert )?coding assistant (?:operating|running) inside pi\b/);
 		assert.doesNotMatch(prompt, /CUSTOM_SYSTEM_MARKER|CUSTOM_APPEND_MARKER/);
 	}
 });

@@ -53,6 +53,10 @@ ticket without a ceiling. This package separates the three concerns:
   Attempts are reserved before model startup, state writes are atomic, and a
   working-tree lock prevents simultaneous runs from spending the same budget.
   Split descendants share the original root budget at every supported depth.
+  Optional `max_tokens_per_tree` and `max_runtime_minutes` also cap the tokens and the
+  active time of a tree. They are checked before every model call; a running call may
+  overshoot them. A call without reported usage is recorded as unknown and pauses a run
+  with a token budget until a human confirms it.
 
 ## Install
 
@@ -141,6 +145,7 @@ lib/
   state/                       validated counters, atomic writes and working-tree lock
   issues/                      tasks.md and command sources, with split children
   harness/                     pi and Claude Code adapters, chosen per provider
+  models/                      configured model ids against the providers' model lists
   review/                      reviewer-output recovery, severity gate, master decision, findings prose
   diff/                        per-file review diff with manifest
   prompts/                     one template per role, assembled per attempt
@@ -160,7 +165,7 @@ prompts/                       /govern, /automate, /pipeline-audit
 docs/                         repository only, not packed
   PRD-harness.md               the PRD this package answers
   prompt-builders.md           engine prompt design for maintainers
-  invariants.md                INV-01 … INV-29, each with the test that pins it
+  invariants.md                INV-01 … INV-31, each with the test that pins it
 ```
 
 Maintainer reference: [engine prompt design](https://github.com/Karlderkarl/pi-governance-pipeline/blob/v1.3.3/docs/prompt-builders.md).
@@ -186,10 +191,12 @@ models:
   constraints:
     no_self_review: true
 budgets:
-  max_attempts_controller: 3
+  max_attempts_implement: 3
   max_attempts_master: 3
   max_runs_per_tree: 25
   max_split_depth: 1
+  # max_tokens_per_tree: 5000000   # optional, no limit when absent
+  # max_runtime_minutes: 240       # optional, no limit when absent
 review:
   blocking_severities: [critical, high]
   followup_severities: [medium, low]
@@ -214,6 +221,8 @@ the vendor counts, so `{ provider: openrouter, model: google/gemini-2.5-flash }`
 model, and the same model through two routes is one model for `no_self_review`. The same marker on any line of any governance
 file (`SOUL.md`, `MEMORY.md`, the harness copies, the prose of `AGENTS.md`) fails
 `doctor` and refuses a real run with file and line; a dry-run notes it.
+`doctor` and the start of a real run also ask each provider's model list, once and with a
+timeout: an id missing from a complete list fails, every unclear case warns with its reason.
 Known fields with the wrong type are errors, including explicit `null` or an
 empty YAML value for `no_self_review`, roles and the models/budgets/review maps.
 Only missing keys receive defaults.
@@ -240,6 +249,12 @@ for a manual commit; no further issue starts. A halt after a child leaves its
 split parent open until the baseline is restored.
 Approval staging and commits disable all Git hooks, including pre-existing and
 post-commit hooks. Put required automated checks in the contract's `gates`.
+
+**External issues are untrusted input.** Issues from `{ command: …, trust: external }` or
+`!command` are written by people you may not know and enter every prompt, so they can carry
+prompt injection. Confirming the source at startup (or `--yes`) allows the run to use it; it
+does not make its contents trustworthy. Without that confirmation no run starts: the
+source command is not even executed. Run such a source in a container.
 
 **Severity survives JSON recovery.** Evidence from all reviewer JSON candidates
 is retained, including when another candidate is malformed. Duplicates preserve
@@ -290,7 +305,7 @@ pi has no permission dialog and `pi -p` has no UI. In addition to the engine che
   (TTY, or `--yes`). An external issue source (`!command`, or a contract command without
   `trust: internal`) is confirmed the same way: its text feeds every prompt.
 - **Governance integrity.** Governance files, `.pi/`, the issue source and the wrapper
-  are snapshotted before every tool-bearing role and compared afterwards. A role that
+  are snapshotted before every model role and compared afterwards. A role that
   changed them loses the attempt, the files come back, the log says
   `governance-modified`. That looks at files, not at commands, so `eval` and `bash -c`
   are covered. The same set survives every stash: `take_over`, `split`, and a block,

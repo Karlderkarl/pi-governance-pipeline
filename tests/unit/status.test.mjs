@@ -10,7 +10,7 @@ import { attemptsOf, escalate, initState, loadState, readAllStates, recordAttemp
 
 test("implement_runs counts what ran, independent of the routing counter a take_over moves", () => {
 	const dir = mkdtempSync(join(tmpdir(), "takeover-"));
-	const config = (max) => ({ budgets: { max_attempts_controller: max, max_runs_per_tree: 25 } });
+	const config = (max) => ({ budgets: { max_attempts_implement: max, max_runs_per_tree: 25 } });
 	initState(dir, "t", config(3));
 	recordAttempt(dir, "t", "t", "controller");
 	escalate(dir, "t", "t", config(3));
@@ -27,7 +27,7 @@ test("implement_runs counts what ran, independent of the routing counter a take_
 
 test("a take_over after a lowered ceiling neither crashes nor lowers the routing counter", () => {
 	const dir = mkdtempSync(join(tmpdir(), "takeover-low-"));
-	const config = (max) => ({ budgets: { max_attempts_controller: max, max_runs_per_tree: 25 } });
+	const config = (max) => ({ budgets: { max_attempts_implement: max, max_runs_per_tree: 25 } });
 	initState(dir, "t", config(3));
 	for (let i = 0; i < 3; i++) recordAttempt(dir, "t", "t", "controller");
 	recordAttempt(dir, "t", "t", "master");

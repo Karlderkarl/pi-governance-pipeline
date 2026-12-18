@@ -34,7 +34,7 @@ First decide whether a human can answer: run `echo "${PIPELINE_ALLOW_GOVERNANCE_
          quality:        { provider: openai,    model: gpt-5 }
          correctness:    { provider: anthropic, model: claude-haiku-4-5 }
        constraints: { no_self_review: true }
-     budgets: { max_attempts_controller: 3, max_attempts_master: 3, max_runs_per_tree: 25, max_split_depth: 1 }   # max_attempts_controller counts implement attempts (legacy name)
+     budgets: { max_attempts_implement: 3, max_attempts_master: 3, max_runs_per_tree: 25, max_split_depth: 1 }
      review: { blocking_severities: [critical, high], followup_severities: [medium, low] }
      issues: { source: tasks.md }                  # a path, or { command: "…", trust: external }
      gates:                                        # the repository's real commands, or gates: []
@@ -42,7 +42,7 @@ First decide whether a human can answer: run `echo "${PIPELINE_ALLOW_GOVERNANCE_
      ```
 
    - `.pi/APPEND_SYSTEM.md` is a byte copy of the root `SYSTEM.md`: write the root file, then `mkdir -p .pi && cp SYSTEM.md .pi/APPEND_SYSTEM.md`. Never paraphrase it.
-   - Model ids are ids the configured providers offer (`pi --list-models`), never ones copied from this skeleton or the contract example. Nothing checks them before the first role call: the skeleton's ids pass `doctor`. With only an OpenRouter key, route explicitly: `{ provider: openrouter, model: <vendor>/<model> }`; two different reviewer vendors are recommended, not required.
+   - Model ids are ids the configured providers offer (`pi --list-models`), never ones copied from this skeleton or the contract example. `doctor` asks each provider for its model list once and FAILs an id that a complete list does not contain; a real run then refuses to start, as it does on a marker. Whatever it cannot settle is a WARN with the reason (no key in the environment, no list endpoint, custom endpoint, alias, unreachable): check those ids yourself. With only an OpenRouter key, route explicitly: `{ provider: openrouter, model: <vendor>/<model> }`; two different reviewer vendors are recommended, not required.
 
    Mark unresolved decisions with `[USER DECISION REQUIRED]` or `[NEEDS PRD CLARIFICATION]`; the legacy `[NEEDS CLARIFICATION]` also blocks startup. Never invent answers or quote these marker phrases elsewhere in governance, even without brackets. A marker fails `doctor` and refuses a real run; a dry-run only notes prose markers (contract markers still fail validation).
 4. Validate before handing over: run `node <package>/bin/pipeline.mjs doctor` and show its output; never report governance as done without it. Typical pre-automate setup findings are a missing wrapper (WARN), `.pipeline/` not gitignored (FAIL), or a missing file issue source (FAIL); `init` resolves them. A missing HEAD is a separate prerequisite for a real run, not for generating governance or running `init`. Report intentional decision-marker FAILs and these setup prerequisites explicitly; fix other FAILs within the requested scope. Contract errors require correcting the block.
@@ -60,6 +60,14 @@ node <package>/bin/pipeline.mjs init      # forward all requested init options u
 
 Show both outputs. If `init` fails, stop and explain; never run an existing `auto-develop.sh` that `init` refused — it is not this package's wrapper, and replacing it needs the human's `--force`. Contract changes go through govern. Read [operations.md](references/operations.md) for option questions and before a real run. Start a real run only when requested; it needs a HEAD commit and the applicable startup confirmations.
 
+### Token and runtime budgets
+
+`max_tokens_per_tree` and `max_runtime_minutes` under `budgets` are optional; without them nothing changes. They cover every model call of a root issue, its sub-issues included: research, implementers, reviewers, retries, master. Both are checked before each call: a call that is already running (or a panel of three started together) may overshoot the limit, and after it no new one starts. Tokens are what the provider reports, input (cache included) plus output; pi reports them only in its JSON mode, which the engine uses when a token budget is set. A call without a complete report is recorded as unknown, never as zero, and pauses the run until a human confirms it with `state budget … --confirm-usage` or removes the token budget. Model calls an extension makes on its own are not visible to the engine. Runtime is active time only. [operations.md](references/operations.md) has the details.
+
+### External issue sources
+
+Issues from `{ command: …, trust: external }` (the default for commands, and the only meaning of `"!command"`) are untrusted input: whoever can write such an issue writes into every prompt of the loop, which is a prompt-injection risk. The startup confirmation, or `--yes`, permits using the source; it does not make its contents trustworthy. Set `trust: internal` only when every author of that text is trusted, never to silence the question, and run an external source in a container.
+
 ## Mode: audit
 
 Read [audit.md](references/audit.md) before the first command and work through every check it lists: run `doctor` and `status`, inspect the governance and harness files themselves, and report each check as PASS / WARN / FAIL / N-A with evidence. Change nothing. `doctor` passing is not readiness on its own. The checklist summarises the invariants it cites; the engine's test suite owns their verification.
@@ -68,4 +76,4 @@ Read [audit.md](references/audit.md) before the first command and work through e
 
 - Never let a prompt choose its model; routing comes from `AGENTS.md`.
 - Never bypass the startup gate: `--unattended`, `--auto-merge` and an external issue source are confirmed before the loop or by `--yes`, never mid-run.
-- Never edit `.pipeline/state` by hand. After a tree-budget stop, with no run active (the state commands take the working-tree lock and fail while one is) and with the run's environment (they validate the contract first, so `PIPELINE_ALLOW_DEEP_SPLIT` and `AGENTS_FILE` must match), raise the ceiling with `node <package>/lib/governance.mjs state budget .pipeline <root_id> --set <n>` and reopen each blocked issue with `… state issue .pipeline <root_id> <issue_id> open`: a blocked issue is skipped, so the budget alone resumes nothing. [operations.md](references/operations.md) has the details.
+- Never edit `.pipeline/state` by hand. After a tree-budget stop, with no run active (the state commands take the working-tree lock and fail while one is) and with the run's environment (they validate the contract first, so `PIPELINE_ALLOW_DEEP_SPLIT` and `AGENTS_FILE` must match), raise the ceiling with `node <package>/lib/governance.mjs state budget .pipeline <root_id> --set <n>` and reopen each blocked issue with `… state issue .pipeline <root_id> <issue_id> open`: a blocked issue is skipped, so the budget alone resumes nothing. A stop on the token or runtime budget is raised the same way with `--set-tokens <n>` or `--set-runtime <minutes>`. [operations.md](references/operations.md) has the details.
