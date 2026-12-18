@@ -1,3 +1,43 @@
+# v1.4.0
+
+Adds optional token and runtime budgets, checks the configured model ids before a run spends anything, and closes two gaps in the engine that its own invariants had promised were closed. An existing contract keeps running unchanged, unless it names a model its provider provably does not offer.
+
+### Added
+
+- **Optional token and runtime budgets per tree.** `budgets.max_tokens_per_tree` and `budgets.max_runtime_minutes` limit a root issue together with all its sub-issues. Every model call counts: research, both implementers, each reviewer and reviewer retry, the master. Both are checked before each call; a call that is already running may overshoot, and after it none starts. An exhausted budget ends the issue as the tree budget does. `state budget … --set-tokens <n>` and `--set-runtime <minutes>` raise the limits, `status` and `state budget` show what is used, and `--dry-run` prints the configured limits. Without the keys nothing changes.
+- **Unknown token usage is never counted as zero.** With a token budget set, a call without a complete usage report pauses the whole run before the next model call, with the reason on stderr, in `status` and in `MEMORY.md`. It resumes once a human accepts the gap with `state budget … --confirm-usage` or removes the token budget. This includes failed requests, timeouts, calls a killed run had started, and calls made before the budget was set. `doctor` warns in advance about providers that may not report usage.
+- **`doctor` and the start of a real run check the model ids.** Each provider (Anthropic, OpenAI, Google, OpenRouter) is asked for its model list once, with a 10 second timeout and no retry. An id that a complete list does not contain fails `doctor` and refuses the run with exit 2, before any model call. Every unclear case only warns, with its reason: no API key in the environment, no list endpoint, a custom endpoint, an alias, an incomplete list, an unreachable provider.
+- **`doctor` reads reviewer independence from the model, not from the route.** The vendor comes from the model id by a fixed table, so three Claude models behind OpenRouter, Bedrock and Anthropic are one vendor. An id the table does not know is no evidence of diversity and is named in the warning. `implement_master` is recognised as the model of `implement` under another route's spelling too.
+
+### Changed
+
+- **`budgets.max_attempts_controller` is now `max_attempts_implement`.** The controller role is gone since 1.3.0. The old name still works and warns; a contract that sets both is refused. State files keep their `attempts_controller` counter.
+- **`doctor` and a real run now contact the configured providers** for the check above. A key goes only to its own provider, and keys in pi's auth store are not read. `PI_OFFLINE=1` skips the check with a warning; a dry-run never asks.
+- With a token budget set, pi runs in its JSON mode, the only one that reports usage. The answers reach the engine as before.
+- `state budget` with an unknown flag prints the usage text instead of ignoring the flag.
+
+### Fixed
+
+- **Research ran on an exhausted tree budget.** After a `take_over` or a split on the last allowed run, the research cache was regenerated with a model call for an attempt that could not start. The budget is now checked before research.
+- **Governance changed by a reviewer or the master went unnoticed.** The comparison ran after research, the implementer and the gates only, so such an attempt could still be approved. Governance is now compared after the review panel and after the master too; a change is restored and the attempt does not count as approved.
+
+### Documentation
+
+- The skill and the README state that issues from an external source are untrusted input: confirming the source permits using it, it does not make its contents trustworthy.
+
+### Unchanged
+
+- `no_self_review` still keeps self-reviewers, with a warning, when dropping them would leave fewer than `MIN_REVIEWERS`, so a single-model setup still runs.
+
+### Known limits
+
+- Model calls that an extension or a command makes on its own are not visible to the engine and are not counted. A hard kill loses the active time of the step it interrupted.
+- Usage reporting through the Claude Code adapter is tested against sample output only.
+
+### Tests
+
+- New end-to-end tests run the engine against scripted model processes for the budget, approval, self-review, resume and governance invariants, for both new budgets, and for the external-source confirmation. Model lists are mocked; no test calls a model or a provider.
+
 # v1.3.3
 
 Makes model diversity a recommendation instead of a requirement. A project with access to one model could not run the pipeline at all; now every multi-model rule warns and the run goes on.

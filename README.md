@@ -5,6 +5,13 @@ auto-develop pipeline from that governance: one deliberately chosen model per st
 independent multi-model review, severity-based gating, and a hard run budget.
 The pipeline ships in the package. The skill configures it; nothing is copied.
 
+Version 1.4.0 adds optional token and runtime budgets per tree, checks the configured
+model ids against the providers' own lists before a run, reads the vendor of a reviewer
+from the model instead of the route, and closes two gaps in the engine: research ran on
+an exhausted tree budget, and governance changed by a reviewer or the master went
+unnoticed. `max_attempts_controller` is now `max_attempts_implement`; the old name still
+works. Existing contracts keep running, unless
+they name a model that provably does not exist.
 Version 1.3.3 makes model diversity a recommendation instead of a requirement: a
 single model for every role, one vendor for all reviewers, or an escalation to the
 same model warn and still run, and `no_self_review` keeps self-reviewers with a
@@ -61,18 +68,18 @@ ticket without a ceiling. This package separates the three concerns:
 ## Install
 
 ```bash
-pi install npm:pi-governance-pipeline@1.3.3
+pi install npm:pi-governance-pipeline@1.4.0
 # or, pinned to the git tag
-pi install git:github.com/Karlderkarl/pi-governance-pipeline@v1.3.3
+pi install git:github.com/Karlderkarl/pi-governance-pipeline@v1.4.0
 # try it for one run, without installing
-pi -e npm:pi-governance-pipeline@1.3.3
+pi -e npm:pi-governance-pipeline@1.4.0
 ```
 
 Both specs are pinned on purpose. `pi update --extensions` and `pi update --all` do not move a
 pinned version or tag; they only reconcile the checkout to the ref you asked for. Move deliberately:
 
 ```bash
-pi install npm:pi-governance-pipeline@<version>          # e.g. @1.3.3
+pi install npm:pi-governance-pipeline@<version>          # e.g. @1.4.0
 pi install git:github.com/Karlderkarl/pi-governance-pipeline@v<version>
 ```
 
@@ -168,7 +175,7 @@ docs/                         repository only, not packed
   invariants.md                INV-01 … INV-31, each with the test that pins it
 ```
 
-Maintainer reference: [engine prompt design](https://github.com/Karlderkarl/pi-governance-pipeline/blob/v1.3.3/docs/prompt-builders.md).
+Maintainer reference: [engine prompt design](https://github.com/Karlderkarl/pi-governance-pipeline/blob/v1.4.0/docs/prompt-builders.md).
 This repository-only document is not required to use the installed skill.
 
 ## The contract
