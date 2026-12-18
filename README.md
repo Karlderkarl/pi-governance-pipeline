@@ -244,6 +244,12 @@ split parent open until the baseline is restored.
 Approval staging and commits disable all Git hooks, including pre-existing and
 post-commit hooks. Put required automated checks in the contract's `gates`.
 
+**External issues are untrusted input.** Issues from `{ command: …, trust: external }` or
+`!command` are written by people you may not know and enter every prompt, so they can carry
+prompt injection. Confirming the source at startup (or `--yes`) allows the run to use it; it
+does not make its contents trustworthy. Without that confirmation no run starts: the
+source command is not even executed. Run such a source in a container.
+
 **Severity survives JSON recovery.** Evidence from all reviewer JSON candidates
 is retained, including when another candidate is malformed. Duplicates preserve
 configured blocking membership before comparing severity ranks.

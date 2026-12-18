@@ -60,6 +60,10 @@ node <package>/bin/pipeline.mjs init      # forward all requested init options u
 
 Show both outputs. If `init` fails, stop and explain; never run an existing `auto-develop.sh` that `init` refused — it is not this package's wrapper, and replacing it needs the human's `--force`. Contract changes go through govern. Read [operations.md](references/operations.md) for option questions and before a real run. Start a real run only when requested; it needs a HEAD commit and the applicable startup confirmations.
 
+### External issue sources
+
+Issues from `{ command: …, trust: external }` (the default for commands, and the only meaning of `"!command"`) are untrusted input: whoever can write such an issue writes into every prompt of the loop, which is a prompt-injection risk. The startup confirmation, or `--yes`, permits using the source; it does not make its contents trustworthy. Set `trust: internal` only when every author of that text is trusted, never to silence the question, and run an external source in a container.
+
 ## Mode: audit
 
 Read [audit.md](references/audit.md) before the first command and work through every check it lists: run `doctor` and `status`, inspect the governance and harness files themselves, and report each check as PASS / WARN / FAIL / N-A with evidence. Change nothing. `doctor` passing is not readiness on its own. The checklist summarises the invariants it cites; the engine's test suite owns their verification.

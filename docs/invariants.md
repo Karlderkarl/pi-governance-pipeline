@@ -124,9 +124,9 @@ pi: reviewers `-nc -t read,grep,find,ls --no-approve -ne -ns -np`, research `-t 
 **Test:** smoke: P3.2 role toolset flags | smoke: 1.0.14 R2: reviewers never receive --approve | smoke: 1.2.0 windows .cmd harness | unit: harness.test.mjs | unit: exec.test.mjs | unit: pi-sdk.test.mjs
 
 ### INV-24 An external issue source is acknowledged before a real run
-A `!command` source, or a contract command source without `trust: internal`, is confirmed at the startup gate (TTY, or `--yes`) before any model sees its text. A dry-run needs no acknowledgement.
+A `!command` source, or a contract command source without `trust: internal`, is confirmed at the startup gate (TTY, or `--yes`) before any model sees its text, and before the source command runs. The confirmation permits the source; its contents stay untrusted input. A dry-run needs no acknowledgement.
 **Why:** foreign-authored issue text feeds every prompt; the framing as untrusted input is a mitigation, not a boundary.
-**Test:** smoke: 1.2.0 external issue source needs an acknowledgement
+**Test:** smoke: 1.2.0 external issue source needs an acknowledgement | unit: external-source.test.mjs
 
 ### INV-25 A real run needs a HEAD, and an unknown --issue is an error
 Without an initial commit a real run refuses to start (a dry-run notes it). `--issue <id>` naming an id that is not open exits non-zero with a message, also when nothing is open at all. The issue file is read with either line ending and written back with the one it had, so a CRLF checkout is not "no open issues". Two raw ids that sanitise to the same directory name are refused before anything runs.
