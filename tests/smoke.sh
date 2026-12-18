@@ -8,6 +8,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SH="$ROOT/tests/fixtures/auto-develop.sh"   # the generated wrapper; the loop lives in bin/ + lib/
 LIB="$ROOT/lib"
 export PIPELINE_BIN="$ROOT/bin/pipeline.mjs"
+# The scenarios use made-up model ids and must not query real model lists.
+export PI_OFFLINE=1
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

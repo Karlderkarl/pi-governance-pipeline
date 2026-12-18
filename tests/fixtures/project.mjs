@@ -4,6 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../../lib/util/exec.mjs";
 
+// No test asks a provider for its model list: the fixture ids are made up, and
+// a developer's API keys are in the environment the tests pass on.
+process.env.PI_OFFLINE = "1";
+
 export const CONTRACT = `# Governance
 \`\`\`yaml pipeline-contract
 contract_version: 2

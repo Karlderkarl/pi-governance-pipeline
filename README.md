@@ -141,6 +141,7 @@ lib/
   state/                       validated counters, atomic writes and working-tree lock
   issues/                      tasks.md and command sources, with split children
   harness/                     pi and Claude Code adapters, chosen per provider
+  models/                      configured model ids against the providers' model lists
   review/                      reviewer-output recovery, severity gate, master decision, findings prose
   diff/                        per-file review diff with manifest
   prompts/                     one template per role, assembled per attempt
@@ -160,7 +161,7 @@ prompts/                       /govern, /automate, /pipeline-audit
 docs/                         repository only, not packed
   PRD-harness.md               the PRD this package answers
   prompt-builders.md           engine prompt design for maintainers
-  invariants.md                INV-01 … INV-29, each with the test that pins it
+  invariants.md                INV-01 … INV-30, each with the test that pins it
 ```
 
 Maintainer reference: [engine prompt design](https://github.com/Karlderkarl/pi-governance-pipeline/blob/v1.3.3/docs/prompt-builders.md).
@@ -214,6 +215,8 @@ the vendor counts, so `{ provider: openrouter, model: google/gemini-2.5-flash }`
 model, and the same model through two routes is one model for `no_self_review`. The same marker on any line of any governance
 file (`SOUL.md`, `MEMORY.md`, the harness copies, the prose of `AGENTS.md`) fails
 `doctor` and refuses a real run with file and line; a dry-run notes it.
+`doctor` and the start of a real run also ask each provider's model list, once and with a
+timeout: an id missing from a complete list fails, every unclear case warns with its reason.
 Known fields with the wrong type are errors, including explicit `null` or an
 empty YAML value for `no_self_review`, roles and the models/budgets/review maps.
 Only missing keys receive defaults.

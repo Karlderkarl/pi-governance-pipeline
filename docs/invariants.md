@@ -152,3 +152,8 @@ Only govern authors governance; the engine may append blocker, review-pause and 
 `ROLE_TIMEOUT_SECONDS` ends the harness process and everything it started (process group on POSIX, `taskkill /T` on Windows), empties the answer, logs status 124, and the loop continues at most half a second after the process's exit — it never waits on a grandchild that still holds stdout. The engine's own interruption ends every running role the same way.
 **Why:** the typical hang is an implementer whose test run never returns; a timeout that waits for that test run is not a timeout.
 **Test:** smoke: P1.2 role timeout | unit: exec.test.mjs
+
+### INV-30 A model id its provider provably does not offer refuses a real run
+`doctor` and the preflight of a real run ask each configured provider's model list, at most once per provider and call, with a fixed timeout and no retry. Only a successful answer that is complete and does not contain the id, nor anything the id could be an alias of, is a FAIL (`doctor` exit 1, run exit 2 before any model call or budget). No endpoint, an incomplete list, a custom endpoint, an alias, an unreachable provider and a missing key each warn with the reason. A key goes only to the provider it belongs to. A dry-run stays offline.
+**Why:** a mistyped or retired id otherwise surfaces as two failed implementer processes; a check that fails without proof would block working setups, since pi itself passes unknown ids through.
+**Test:** unit: model-ids.test.mjs

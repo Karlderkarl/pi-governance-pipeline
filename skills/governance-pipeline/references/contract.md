@@ -149,6 +149,8 @@ Validation runs in `init`, `doctor`, at the start of every run, and in the `gove
 - v2 without `issues.source` or without `gates`; `gates` entries without a valid `name` or `run`, or with a duplicate `name`; an `issues.source` that is neither a path nor a `{ command }` map, or a `trust` other than `external` / `internal`
 - a block the reader cannot take, as listed under Reading rules
 
+Whether a model id exists is not part of validation, which stays offline: `doctor` and the start of a real run ask the providers, see "Model ids" in `operations.md`.
+
 Contract validation sees only the YAML block. A marker in the prose of `AGENTS.md`, in `SOUL.md`, `MEMORY.md` or a harness copy is caught separately: `doctor` reports it as FAIL with file and line, a real run refuses to start, a dry-run notes it.
 
 It warns (never refuses) on `implement_master` identical to `implement` (compared without `thinking`), on exactly one vendor across mapped `review.*` roles (the vendor behind an `openrouter/<vendor>/<model>` route), on exactly one mapped `review.*` role, on an explicit `constraints.no_self_review: true` with fewer than two mapped `review.*` roles — several models and vendors are a recommendation, not a requirement; a single model for every role runs — on the deprecated `budgets.max_attempts_controller`, on unknown keys at every map, on `master_review` equal to `implement_master`, on a `review.*` model equal to an implementer under `no_self_review`, on a panel that would shrink below two reviewers on either implementation path, on overlapping severity lists (blocking wins), on a `models:` block that maps no role, on an `issues.source` path outside the repository (it would not be committed with approved work), and on `gates: []`.
