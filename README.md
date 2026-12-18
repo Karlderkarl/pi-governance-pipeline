@@ -290,7 +290,7 @@ pi has no permission dialog and `pi -p` has no UI. In addition to the engine che
   (TTY, or `--yes`). An external issue source (`!command`, or a contract command without
   `trust: internal`) is confirmed the same way: its text feeds every prompt.
 - **Governance integrity.** Governance files, `.pi/`, the issue source and the wrapper
-  are snapshotted before every tool-bearing role and compared afterwards. A role that
+  are snapshotted before every model role and compared afterwards. A role that
   changed them loses the attempt, the files come back, the log says
   `governance-modified`. That looks at files, not at commands, so `eval` and `bash -c`
   are covered. The same set survives every stash: `take_over`, `split`, and a block,
