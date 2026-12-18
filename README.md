@@ -53,6 +53,10 @@ ticket without a ceiling. This package separates the three concerns:
   Attempts are reserved before model startup, state writes are atomic, and a
   working-tree lock prevents simultaneous runs from spending the same budget.
   Split descendants share the original root budget at every supported depth.
+  Optional `max_tokens_per_tree` and `max_runtime_minutes` also cap the tokens and the
+  active time of a tree. They are checked before every model call; a running call may
+  overshoot them. A call without reported usage is recorded as unknown and pauses a run
+  with a token budget until a human confirms it.
 
 ## Install
 
@@ -161,7 +165,7 @@ prompts/                       /govern, /automate, /pipeline-audit
 docs/                         repository only, not packed
   PRD-harness.md               the PRD this package answers
   prompt-builders.md           engine prompt design for maintainers
-  invariants.md                INV-01 … INV-30, each with the test that pins it
+  invariants.md                INV-01 … INV-31, each with the test that pins it
 ```
 
 Maintainer reference: [engine prompt design](https://github.com/Karlderkarl/pi-governance-pipeline/blob/v1.3.3/docs/prompt-builders.md).
@@ -191,6 +195,8 @@ budgets:
   max_attempts_master: 3
   max_runs_per_tree: 25
   max_split_depth: 1
+  # max_tokens_per_tree: 5000000   # optional, no limit when absent
+  # max_runtime_minutes: 240       # optional, no limit when absent
 review:
   blocking_severities: [critical, high]
   followup_severities: [medium, low]
