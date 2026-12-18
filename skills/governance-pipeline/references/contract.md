@@ -47,6 +47,8 @@ budgets:
   max_attempts_master: 3
   max_runs_per_tree: 25
   max_split_depth: 1
+  # max_tokens_per_tree: 5000000       # optional; no limit when absent
+  # max_runtime_minutes: 240           # optional; no limit when absent
 
 review:
   blocking_severities: [critical, high]
@@ -91,6 +93,8 @@ With only an OpenRouter key, write the route explicitly: `{ provider: openrouter
 
 `state init` freezes `max_runs_per_tree` into the state file at tree creation. Later edits to `budgets` do not change an existing tree. To raise the ceiling for a tree that stopped on it: `node <package>/lib/governance.mjs state budget .pipeline <root_id> --set <n>`, from the project root, with no run active, and reopen the blocked issues — see "After a tree-budget stop" in `operations.md`.
 
+`max_tokens_per_tree` and `max_runtime_minutes` (integers ≥ 1) are optional and have no default: a missing key means no such limit, an empty or unusable value is an error. They limit the same tree as `max_runs_per_tree`, freeze into the state the same way, and stop the issue the same way; see "Token and runtime budgets" in `operations.md`. Removing the key from the contract switches the limit off, also for an existing tree.
+
 Sizing note: an attempt is five model calls (implement or implement_master, three reviewers, the master), plus one research call per issue and any reviewer retries. A parent may split after any of its attempts, not only the third, into two to five sub-issues. At depth 1, a parent that splits into 4 after 3 attempts reaches `3 + 4 × 6 = 27` implementation runs; one that splits into 5 after 6 reaches `6 + 5 × 6 = 36`. The default of 25 is deliberately below both, so a pathological issue is stopped rather than fully explored.
 
 ## review
@@ -127,7 +131,7 @@ The shorthand `gates: { lint: "npm run lint", test: "npm test" }` is also accept
 | `thinking` on a role | The harness resolves the level from its own settings |
 | `review:` sub-map under `models:` | All reviewers run the default model; `no_self_review` cannot fire — warning, also when `no_self_review: true` is written explicitly |
 | `constraints.no_self_review` | Treated as `true` |
-| whole `budgets:` block, or a field | Defaults above |
+| whole `budgets:` block, or a field | Defaults above; no token or runtime limit |
 | `review:` gating block | Defaults above |
 | `issues` | v1: `tasks.md`, or `ISSUE_SOURCE`. v2: contract error |
 | `gates` | v1: `LINT_CMD` / `TEST_CMD`, or no gate with a warning. v2: contract error |
