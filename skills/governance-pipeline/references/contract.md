@@ -20,7 +20,7 @@ The versioned interface between governance and the pipeline. `govern` writes the
 - A block the reader cannot take is a contract error, never silent defaults and never an unmarked example in its place: a `pipeline-contract` mark on a `~~~` fence, an unclosed fence or an untagged one; without a marked fence, contract key lines inside such a fence when no YAML fence holds contract keys, or two or more distinct contract keys in it even when an unmarked YAML fence elsewhere has some (a single key line beside a readable contract, such as `review: approve` in sample output, only warns); and the word `pipeline-contract` anywhere when no fenced YAML block parsed. A bare `models:` or `review:` line in the prose is *not* a contract attempt — `AGENTS.md` is expected to have a review-rules section — and a file with no contract at all still takes the documented default path. The run and `governance.mjs` exit 2 on a contract error, `init` and `doctor` exit 1.
 - The YAML subset: block maps, block sequences, inline maps `{ a: b }`, inline lists `[a, b]`, quoted and plain scalars, booleans, integers, null, `#` comments. Quotes protect commas, colons and `#`, so `run: "eslint --ext .js,.ts src"` survives intact. Block scalars (`|`, `>`), anchors, aliases, tags, nested sequences (`- - x`) and duplicate keys are contract errors that name the construct — a second `implement:` never silently wins.
 - Every field is optional in v1. Absence is a documented state, never an error. In v2, `issues.source` and `gates` are required (see below).
-- Unknown fields are ignored, not rejected — forward compatibility. They still produce a **warning** that names the key (`models.implement_msater`, `budgets.max_atempts_controller`, …) so a typo cannot vanish into the merged config.
+- Unknown fields are ignored, not rejected — forward compatibility. They still produce a **warning** that names the key (`models.implement_msater`, `budgets.max_atempts_implement`, …) so a typo cannot vanish into the merged config.
 - A value carrying a decision phrase (`USER DECISION REQUIRED`, `NEEDS PRD CLARIFICATION`, or legacy `NEEDS CLARIFICATION`, with or without brackets/quotes) counts as undecided and validation refuses with the field named. Use markers only for open decisions, not as quoted examples in governance.
 
 ## Example
@@ -43,7 +43,7 @@ models:
     no_self_review: true
 
 budgets:
-  max_attempts_controller: 3
+  max_attempts_implement: 3
   max_attempts_master: 3
   max_runs_per_tree: 25
   max_split_depth: 1
@@ -87,7 +87,7 @@ With only an OpenRouter key, write the route explicitly: `{ provider: openrouter
 
 ## budgets
 
-`max_attempts_*` are per issue and start at zero for every child of a split. `max_attempts_controller` counts attempts by `implement`, `max_attempts_master` attempts by `implement_master`; the first name is kept from the retired controller role so existing contracts and state files stay valid. `max_runs_per_tree` is held at the root and consumed across every descendant; it never resets. `max_split_depth` caps how deep a split may go (default 1; above 1 needs `PIPELINE_ALLOW_DEEP_SPLIT=1`). Every budget field must be an integer: `max_attempts_*` and `max_runs_per_tree` ≥ 1; `max_split_depth` ≥ 0.
+`max_attempts_*` are per issue and start at zero for every child of a split. `max_attempts_implement` counts attempts by `implement`, `max_attempts_master` attempts by `implement_master`. `max_attempts_controller` is the deprecated name of the first one, from the retired controller role: it is still read as the same setting, `doctor` and every run warn about it, and a contract that sets both names is refused. State files keep their `attempts_controller` counter. `max_runs_per_tree` is held at the root and consumed across every descendant; it never resets. `max_split_depth` caps how deep a split may go (default 1; above 1 needs `PIPELINE_ALLOW_DEEP_SPLIT=1`). Every budget field must be an integer: `max_attempts_*` and `max_runs_per_tree` ≥ 1; `max_split_depth` ≥ 0.
 
 `state init` freezes `max_runs_per_tree` into the state file at tree creation. Later edits to `budgets` do not change an existing tree. To raise the ceiling for a tree that stopped on it: `node <package>/lib/governance.mjs state budget .pipeline <root_id> --set <n>`, from the project root, with no run active, and reopen the blocked issues — see "After a tree-budget stop" in `operations.md`.
 
@@ -144,11 +144,11 @@ Validation runs in `init`, `doctor`, at the start of every run, and in the `gove
 - a mapped role without `model` (`implement: { provider: a }` would otherwise run the default model in silence); a `model` or `provider` that is not a non-empty string (a nested map or an unquoted number would otherwise route to `provider/[object Object]`)
 - a mapped `review.*` role without `provider`
 - severity lists that do not together cover `critical`, `high`, `medium`, `low`; an unknown severity; a list that is not a list
-- `max_runs_per_tree` below `max_attempts_controller + max_attempts_master`; a budget field that is not an integer in range; `max_split_depth` above 1 without `PIPELINE_ALLOW_DEEP_SPLIT=1`
+- `max_runs_per_tree` below `max_attempts_implement + max_attempts_master`; `max_attempts_implement` together with its deprecated name `max_attempts_controller`; a budget field that is not an integer in range; `max_split_depth` above 1 without `PIPELINE_ALLOW_DEEP_SPLIT=1`
 - a `thinking` value that is not one of pi's levels
 - v2 without `issues.source` or without `gates`; `gates` entries without a valid `name` or `run`, or with a duplicate `name`; an `issues.source` that is neither a path nor a `{ command }` map, or a `trust` other than `external` / `internal`
 - a block the reader cannot take, as listed under Reading rules
 
 Contract validation sees only the YAML block. A marker in the prose of `AGENTS.md`, in `SOUL.md`, `MEMORY.md` or a harness copy is caught separately: `doctor` reports it as FAIL with file and line, a real run refuses to start, a dry-run notes it.
 
-It warns (never refuses) on `implement_master` identical to `implement` (compared without `thinking`), on exactly one vendor across mapped `review.*` roles (the vendor behind an `openrouter/<vendor>/<model>` route), on exactly one mapped `review.*` role, on an explicit `constraints.no_self_review: true` with fewer than two mapped `review.*` roles — several models and vendors are a recommendation, not a requirement; a single model for every role runs — on unknown keys at every map, on `master_review` equal to `implement_master`, on a `review.*` model equal to an implementer under `no_self_review`, on a panel that would shrink below two reviewers on either implementation path, on overlapping severity lists (blocking wins), on a `models:` block that maps no role, on an `issues.source` path outside the repository (it would not be committed with approved work), and on `gates: []`.
+It warns (never refuses) on `implement_master` identical to `implement` (compared without `thinking`), on exactly one vendor across mapped `review.*` roles (the vendor behind an `openrouter/<vendor>/<model>` route), on exactly one mapped `review.*` role, on an explicit `constraints.no_self_review: true` with fewer than two mapped `review.*` roles — several models and vendors are a recommendation, not a requirement; a single model for every role runs — on the deprecated `budgets.max_attempts_controller`, on unknown keys at every map, on `master_review` equal to `implement_master`, on a `review.*` model equal to an implementer under `no_self_review`, on a panel that would shrink below two reviewers on either implementation path, on overlapping severity lists (blocking wins), on a `models:` block that maps no role, on an `issues.source` path outside the repository (it would not be committed with approved work), and on `gates: []`.

@@ -186,7 +186,7 @@ models:
   constraints:
     no_self_review: true
 budgets:
-  max_attempts_controller: 3
+  max_attempts_implement: 3
   max_attempts_master: 3
   max_runs_per_tree: 25
   max_split_depth: 1

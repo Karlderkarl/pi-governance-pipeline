@@ -34,7 +34,7 @@ First decide whether a human can answer: run `echo "${PIPELINE_ALLOW_GOVERNANCE_
          quality:        { provider: openai,    model: gpt-5 }
          correctness:    { provider: anthropic, model: claude-haiku-4-5 }
        constraints: { no_self_review: true }
-     budgets: { max_attempts_controller: 3, max_attempts_master: 3, max_runs_per_tree: 25, max_split_depth: 1 }   # max_attempts_controller counts implement attempts (legacy name)
+     budgets: { max_attempts_implement: 3, max_attempts_master: 3, max_runs_per_tree: 25, max_split_depth: 1 }
      review: { blocking_severities: [critical, high], followup_severities: [medium, low] }
      issues: { source: tasks.md }                  # a path, or { command: "…", trust: external }
      gates:                                        # the repository's real commands, or gates: []

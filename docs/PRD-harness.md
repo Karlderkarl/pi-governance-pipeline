@@ -94,7 +94,7 @@ Zwei getrennte Größen, die nicht vermischt werden dürfen:
 - **Budget** = Ressourcengrenze („dieser Ticket-Baum hat genug gekostet"). An der Wurzel geführt, über den ganzen Baum verbraucht, nie zurückgesetzt.
 
 **R10** — Beide Größen leben im Harness (`.pipeline/state/<root_id>.json`), nicht im Modellkontext. Das Modell erfährt höchstens „du hast noch N Versuche".
-**R11** — Parameter mit Defaults: `max_attempts_controller: 3`, `max_attempts_master: 3`, `max_runs_per_tree: 25`, `max_split_depth: 1`.
+**R11** — Parameter mit Defaults: `max_attempts_implement: 3` (früher `max_attempts_controller`, als veralteter Alias weiter gültig), `max_attempts_master: 3`, `max_runs_per_tree: 25`, `max_split_depth: 1`.
 
 **Begründung für R11:** Bei Split-Grad 4 und Tiefe 1 ergibt sich `3 + 4 × 6 = 27` Implementierungsläufe, jeder mit rund fünf Modellaufrufen — etwa 135 Aufrufe für ein Ursprungsticket. Bei Tiefe 2 sind es rund 123 Läufe und über 600 Aufrufe. Niemand hat je „mehr als drei Versuche" erlaubt, und trotzdem läuft das System 123-mal. Die Tiefenbegrenzung kappt das exponentielle Wachstum, das Baumbudget deckelt den Rest.
 
